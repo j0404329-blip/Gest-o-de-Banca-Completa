@@ -1,0 +1,1380 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestão de Banca - Apostas</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding: 16px;
+  }
+  .container { max-width: 1100px; margin: 0 auto; }
+  
+  header { text-align: center; margin-bottom: 24px; }
+  header h1 {
+    font-size: 1.8rem;
+    background: linear-gradient(90deg, #22c55e, #3b82f6);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  header p { color: #94a3b8; font-size: 0.85rem; margin-top: 4px; }
+  
+  .summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .card {
+    background: rgba(30, 41, 59, 0.8);
+    border: 1px solid rgba(71, 85, 105, 0.5);
+    border-radius: 12px;
+    padding: 14px;
+  }
+  .card .label { font-size: 0.7rem; text-transform: uppercase; color: #94a3b8; letter-spacing: 0.5px; }
+  .card .value { font-size: 1.4rem; font-weight: 700; margin-top: 4px; }
+  .green { color: #22c55e; }
+  .red { color: #ef4444; }
+  .blue { color: #3b82f6; }
+  .yellow { color: #eab308; }
+  .purple { color: #a855f7; }
+  
+  .panel {
+    background: rgba(30, 41, 59, 0.8);
+    border: 1px solid rgba(71, 85, 105, 0.5);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .panel h2 {
+    font-size: 1rem;
+    margin-bottom: 16px;
+    color: #cbd5e1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  
+  .config-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .config-box {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .config-box .cfg-label {
+    font-size: 0.7rem;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+    font-weight: 700;
+  }
+  .config-box .cfg-value { font-size: 1.3rem; font-weight: 700; color: #a855f7; }
+  .config-box .cfg-hint { font-size: 0.7rem; color: #64748b; margin-top: 4px; }
+  
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 0.75rem; color: #94a3b8; font-weight: 600; }
+  .field input, .field select {
+    padding: 10px;
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    color: #e2e8f0;
+    font-size: 0.9rem;
+    outline: none;
+    transition: border 0.2s;
+    width: 100%;
+  }
+  .field input:focus, .field select:focus { border-color: #3b82f6; }
+  .field select { cursor: pointer; }
+  
+  .type-selector { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .type-btn {
+    flex: 1;
+    min-width: 100px;
+    padding: 10px;
+    border: 2px solid #334155;
+    background: transparent;
+    color: #94a3b8;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+  }
+  .type-btn.active {
+    border-color: #3b82f6;
+    background: rgba(59, 130, 246, 0.15);
+    color: #60a5fa;
+  }
+  
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+  }
+  
+  .confronto-grid {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 10px;
+    align-items: end;
+    margin-top: 12px;
+    padding: 12px;
+    background: rgba(15, 23, 42, 0.5);
+    border: 1px solid #334155;
+    border-radius: 10px;
+  }
+  .confronto-grid .vs {
+    padding-bottom: 10px;
+    color: #64748b;
+    font-weight: 700;
+    font-size: 1rem;
+  }
+  .confronto-label {
+    grid-column: 1 / -1;
+    font-size: 0.75rem;
+    color: #94a3b8;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  
+  .stake-preview {
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.15), rgba(59, 130, 246, 0.15));
+    border: 1px solid rgba(168, 85, 247, 0.4);
+    border-radius: 10px;
+    padding: 14px;
+    margin-top: 12px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+  }
+  .stake-preview .sp-item { display: flex; flex-direction: column; gap: 4px; }
+  .stake-preview .sp-label { font-size: 0.7rem; color: #c4b5fd; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700; }
+  .stake-preview .sp-value { font-size: 1.15rem; font-weight: 700; color: #e9d5ff; }
+  .stake-preview .sp-value.highlight { color: #22c55e; }
+  
+  .selections-list { margin-top: 12px; }
+  .selections-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .selections-title {
+    font-size: 0.8rem;
+    color: #c4b5fd;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .odd-total-badge {
+    background: linear-gradient(90deg, rgba(168, 85, 247, 0.25), rgba(59, 130, 246, 0.25));
+    border: 1px solid rgba(168, 85, 247, 0.5);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 0.8rem;
+    color: #e9d5ff;
+  }
+  .odd-total-badge strong { color: #22c55e; font-size: 0.95rem; }
+  
+  .selection-card {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-left: 3px solid #a855f7;
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 10px;
+  }
+  .selection-card.dupla-mode { border-left-color: #fdba74; }
+  .sel-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .sel-num {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #c4b5fd;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .selection-card.dupla-mode .sel-num { color: #fdba74; }
+  .remove-btn {
+    background: #ef4444;
+    border: none;
+    color: white;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 0.9rem;
+    line-height: 1;
+  }
+  .sel-teams {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .sel-teams input {
+    padding: 8px;
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    color: #e2e8f0;
+    font-size: 0.85rem;
+    width: 100%;
+  }
+  .sel-teams input:focus { border-color: #3b82f6; outline: none; }
+  .vs-small {
+    color: #64748b;
+    font-weight: 700;
+    font-size: 0.85rem;
+    text-align: center;
+  }
+  .sel-bottom {
+    display: grid;
+    grid-template-columns: 1fr 110px;
+    gap: 8px;
+  }
+  .sel-bottom input {
+    padding: 8px;
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    color: #e2e8f0;
+    font-size: 0.85rem;
+    width: 100%;
+  }
+  .sel-bottom input:focus { border-color: #3b82f6; outline: none; }
+  
+  .add-selection {
+    background: transparent;
+    border: 1px dashed #475569;
+    color: #94a3b8;
+    padding: 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    width: 100%;
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-top: 4px;
+  }
+  .add-selection:hover { border-color: #a855f7; color: #c4b5fd; }
+  
+  .submit-btn {
+    width: 100%;
+    padding: 14px;
+    margin-top: 16px;
+    background: linear-gradient(90deg, #22c55e, #16a34a);
+    border: none;
+    border-radius: 10px;
+    color: white;
+    font-weight: 700;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+  .submit-btn:hover { transform: translateY(-1px); }
+  
+  .bets-list { display: flex; flex-direction: column; gap: 10px; }
+  .bet-item {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-left: 4px solid #3b82f6;
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .bet-item.won { border-left-color: #22c55e; }
+  .bet-item.lost { border-left-color: #ef4444; }
+  .bet-item.pending { border-left-color: #eab308; }
+  
+  .bet-info { flex: 1; min-width: 200px; }
+  .bet-title {
+    font-weight: 700;
+    font-size: 0.9rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .badge {
+    font-size: 0.65rem;
+    padding: 2px 8px;
+    border-radius: 20px;
+    text-transform: uppercase;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+  .badge.simples { background: #1e40af; color: #93c5fd; }
+  .badge.dupla { background: #7c2d12; color: #fdba74; }
+  .badge.multipla { background: #5b21b6; color: #c4b5fd; }
+  .badge.mercado { background: #0c4a6e; color: #7dd3fc; }
+  
+  .bet-confronto {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #e2e8f0;
+    margin-top: 4px;
+  }
+  .bet-confronto .x { color: #64748b; margin: 0 4px; font-weight: 400; }
+  
+  .bet-selections {
+    margin-top: 6px;
+    padding: 8px;
+    background: rgba(15, 23, 42, 0.6);
+    border-radius: 6px;
+    border: 1px solid #334155;
+  }
+  .bet-sel-item {
+    font-size: 0.78rem;
+    color: #cbd5e1;
+    padding: 4px 0;
+    border-bottom: 1px solid #1e293b;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .bet-sel-item:last-child { border-bottom: none; }
+  .bet-sel-item .sel-teams-txt { color: #e2e8f0; font-weight: 600; }
+  .bet-sel-item .sel-odd-txt { color: #a855f7; font-weight: 700; }
+  
+  .bet-details { font-size: 0.75rem; color: #94a3b8; margin-top: 4px; line-height: 1.4; }
+  .bet-amounts {
+    display: flex;
+    gap: 16px;
+    font-size: 0.8rem;
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+  .bet-amounts span { color: #cbd5e1; }
+  
+  .bet-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .action-btn {
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    font-size: 0.75rem;
+    font-weight: 600;
+    transition: opacity 0.2s;
+  }
+  .action-btn:hover { opacity: 0.8; }
+  .btn-win { background: #16a34a; color: white; }
+  .btn-lose { background: #dc2626; color: white; }
+  .btn-pending { background: #ca8a04; color: white; }
+  .btn-del { background: #475569; color: white; }
+  
+  .empty { text-align: center; padding: 40px 20px; color: #64748b; font-size: 0.9rem; }
+  .hint { font-size: 0.7rem; color: #64748b; margin-top: 4px; }
+  
+  .reset-btn {
+    background: transparent;
+    border: 1px solid #475569;
+    color: #94a3b8;
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    margin-top: 12px;
+  }
+  .reset-btn:hover { border-color: #ef4444; color: #ef4444; }
+  
+  .units-tag {
+    display: inline-block;
+    background: rgba(168, 85, 247, 0.2);
+    color: #c4b5fd;
+    padding: 1px 8px;
+    border-radius: 10px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    margin-left: 6px;
+  }
+  
+  .chart-container { position: relative; height: 320px; margin-top: 8px; }
+  .chart-legend {
+    display: flex;
+    gap: 16px;
+    font-size: 0.75rem;
+    color: #94a3b8;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .legend-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+  
+  .filter-row { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .filter-btn {
+    padding: 6px 12px;
+    background: transparent;
+    border: 1px solid #334155;
+    color: #94a3b8;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .filter-btn.active {
+    background: rgba(59, 130, 246, 0.15);
+    border-color: #3b82f6;
+    color: #60a5fa;
+  }
+  
+  .mercado-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .mstat {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 10px;
+    font-size: 0.75rem;
+  }
+  .mstat .mname { color: #7dd3fc; font-weight: 700; margin-bottom: 4px; font-size: 0.75rem; }
+  .mstat .mval { color: #cbd5e1; font-size: 0.85rem; font-weight: 700; }
+  
+  .team-ranking { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .team-column {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .team-column h3 { font-size: 0.8rem; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+  .team-column.best h3 { color: #22c55e; }
+  .team-column.worst h3 { color: #ef4444; }
+  .team-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 6px;
+    border-bottom: 1px solid #1e293b;
+    font-size: 0.8rem;
+    gap: 8px;
+  }
+  .team-row:last-child { border-bottom: none; }
+  .team-row .tname {
+    font-weight: 700;
+    color: #e2e8f0;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .team-row .troi { font-weight: 700; font-size: 0.85rem; text-align: right; }
+  .team-row .tstats { font-size: 0.65rem; color: #64748b; text-align: right; min-width: 70px; }
+  .team-row .pos { width: 20px; font-weight: 700; color: #64748b; font-size: 0.75rem; }
+  
+  .teams-full-list { margin-top: 16px; }
+  .teams-toggle {
+    background: transparent;
+    border: 1px solid #334155;
+    color: #94a3b8;
+    padding: 8px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 600;
+    margin-top: 12px;
+  }
+  .teams-toggle:hover { border-color: #3b82f6; color: #60a5fa; }
+  
+  @media (max-width: 600px) {
+    header h1 { font-size: 1.3rem; }
+    .card .value { font-size: 1.1rem; }
+    .chart-container { height: 260px; }
+    .confronto-grid { grid-template-columns: 1fr; }
+    .confronto-grid .vs { text-align: center; padding: 0; }
+    .team-ranking { grid-template-columns: 1fr; }
+    .sel-teams { grid-template-columns: 1fr; }
+    .sel-teams .vs-small { display: none; }
+    .sel-bottom { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>💰 Gestão de Banca</h1>
+    <p>Unidades • Mercados • Duplas e Múltiplas com Times • ROI por Time</p>
+  </header>
+
+  <div class="summary">
+    <div class="card">
+      <div class="label">Banca Inicial</div>
+      <div class="value blue" id="sumInicial">R$ 0,00</div>
+    </div>
+    <div class="card">
+      <div class="label">Banca Atual</div>
+      <div class="value" id="sumAtual">R$ 0,00</div>
+    </div>
+    <div class="card">
+      <div class="label">Lucro / Prejuízo</div>
+      <div class="value" id="sumLucro">R$ 0,00</div>
+    </div>
+    <div class="card">
+      <div class="label">Em Aberto</div>
+      <div class="value yellow" id="sumAberto">R$ 0,00</div>
+    </div>
+    <div class="card">
+      <div class="label">ROI</div>
+      <div class="value" id="sumRoi">0%</div>
+    </div>
+    <div class="card">
+      <div class="label">Valor da Unidade</div>
+      <div class="value purple" id="sumUnidade">R$ 0,00</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>📈 Evolução da Banca & ROI</h2>
+    <div class="filter-row">
+      <button class="filter-btn active" data-filter="all">Tudo</button>
+      <button class="filter-btn" data-filter="7">Últimos 7 dias</button>
+      <button class="filter-btn" data-filter="30">Últimos 30 dias</button>
+      <button class="filter-btn" data-filter="90">Últimos 90 dias</button>
+    </div>
+    <div class="chart-legend">
+      <span><span class="legend-dot" style="background:#22c55e;"></span>Banca (R$)</span>
+      <span><span class="legend-dot" style="background:#3b82f6;"></span>ROI (%)</span>
+    </div>
+    <div class="chart-container"><canvas id="chartBanca"></canvas></div>
+  </div>
+
+  <div class="panel">
+    <h2>🏆 Desempenho por Time (ROI)</h2>
+    <div class="team-ranking">
+      <div class="team-column best">
+        <h3>🥇 Melhores Times</h3>
+        <div id="bestTeams"><div class="empty" style="padding:20px;">Sem dados</div></div>
+      </div>
+      <div class="team-column worst">
+        <h3>📉 Piores Times</h3>
+        <div id="worstTeams"><div class="empty" style="padding:20px;">Sem dados</div></div>
+      </div>
+    </div>
+    <button class="teams-toggle" id="toggleAllTeams">Ver todos os times →</button>
+    <div class="teams-full-list" id="allTeamsList" style="display:none;"></div>
+  </div>
+
+  <div class="panel">
+    <h2>⚙️ Configuração da Banca & Unidades</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label>Banca Inicial (R$)</label>
+        <input type="number" id="bancaInicial" placeholder="1000" step="0.01" min="0">
+      </div>
+      <div class="field">
+        <label>Unidades por Banca</label>
+        <input type="number" id="qtdUnidades" placeholder="100" step="1" min="1" value="100">
+        <div class="hint">Ex: 100 = cada unidade é 1% da banca</div>
+      </div>
+      <div class="field">
+        <label>% da Banca por Unidade</label>
+        <input type="text" id="pctUnidade" readonly style="background:#1e293b;color:#a855f7;font-weight:700;">
+      </div>
+    </div>
+
+    <div class="config-grid" style="margin-top:14px;">
+      <div class="config-box">
+        <div class="cfg-label">💎 Valor Unitário</div>
+        <div class="cfg-value" id="cfgValorUnidade">R$ 0,00</div>
+        <div class="cfg-hint">Valor de 1 unidade (stake)</div>
+      </div>
+      <div class="config-box">
+        <div class="cfg-label">🎯 Aposta Normal (1u)</div>
+        <div class="cfg-value" id="cfgApostaNormal">R$ 0,00</div>
+        <div class="cfg-hint">Sugerido para simples/dupla</div>
+      </div>
+      <div class="config-box">
+        <div class="cfg-label">🎰 Múltipla (2u)</div>
+        <div class="cfg-value" id="cfgApostaMultipla">R$ 0,00</div>
+        <div class="cfg-hint">Sugerido para múltipla</div>
+      </div>
+    </div>
+    <div class="hint" style="margin-top:10px;">⚡ Recalculado automaticamente a cada aposta ganha ou perdida.</div>
+  </div>
+
+  <div class="panel">
+    <h2>➕ Nova Aposta</h2>
+    
+    <div class="type-selector">
+      <button class="type-btn active" data-type="simples">Simples</button>
+      <button class="type-btn" data-type="dupla">Dupla</button>
+      <button class="type-btn" data-type="multipla">Múltipla</button>
+    </div>
+
+    <div class="form-grid">
+      <div class="field">
+        <label>Data da Aposta</label>
+        <input type="date" id="dataAposta">
+      </div>
+      <div class="field">
+        <label>Unidades da Aposta</label>
+        <input type="number" id="unidades" placeholder="1" step="0.1" min="0.1" value="1">
+      </div>
+      <div class="field">
+        <label>Valor Apostado (R$)</label>
+        <input type="number" id="valor" placeholder="0" step="0.01" min="0">
+        <div class="hint">Calculado pelas unidades</div>
+      </div>
+      <div class="field">
+        <label>Odd Total</label>
+        <input type="number" id="odd" placeholder="2.00" step="0.01" min="1">
+        <div class="hint" id="oddHint">Preenchida automaticamente em duplas/múltiplas</div>
+      </div>
+      <div class="field">
+        <label>Mercado</label>
+        <select id="mercado">
+          <option value="">-- Selecione --</option>
+          <option value="Gols Over">Gols Over</option>
+          <option value="Gols Under">Gols Under</option>
+          <option value="Dupla Chance X1">Dupla Chance X1</option>
+          <option value="Dupla Chance X2">Dupla Chance X2</option>
+          <option value="Vitória Casa">Vitória Casa</option>
+          <option value="Vitória Fora">Vitória Fora</option>
+          <option value="Escanteios Over">Escanteios Over</option>
+          <option value="Escanteios Under">Escanteios Under</option>
+          <option value="Handicap Positivo">Handicap Positivo</option>
+          <option value="Handicap Negativo">Handicap Negativo</option>
+          <option value="Outro">Outro</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="confronto-grid" id="confrontoPrincipal">
+      <div class="confronto-label">⚽ Confronto (times)</div>
+      <div class="field">
+        <label>🏠 Time da Casa</label>
+        <input type="text" id="timeCasa" placeholder="Ex: Flamengo">
+      </div>
+      <div class="vs">VS</div>
+      <div class="field">
+        <label>✈️ Time Visitante</label>
+        <input type="text" id="timeVisitante" placeholder="Ex: Vasco">
+      </div>
+    </div>
+
+    <div class="selections-list" id="selectionsList" style="display:none;">
+      <div class="selections-header">
+        <span class="selections-title" id="selectionsTitle">🎰 Seleções</span>
+        <span class="odd-total-badge">Odd Total: <strong id="oddTotalCalc">0.00</strong></span>
+      </div>
+      <div id="selectionsContainer"></div>
+      <button class="add-selection" id="addSelection">+ Adicionar seleção</button>
+    </div>
+
+    <div class="stake-preview">
+      <div class="sp-item">
+        <span class="sp-label">💎 Valor da Unidade</span>
+        <span class="sp-value" id="prevUnidade">R$ 0,00</span>
+      </div>
+      <div class="sp-item">
+        <span class="sp-label">🎲 Valor a Apostar</span>
+        <span class="sp-value highlight" id="prevAposta">R$ 0,00</span>
+      </div>
+      <div class="sp-item">
+        <span class="sp-label">🏆 Retorno Potencial</span>
+        <span class="sp-value" id="prevRetorno">R$ 0,00</span>
+      </div>
+      <div class="sp-item">
+        <span class="sp-label">📊 % da Banca</span>
+        <span class="sp-value" id="prevPct">0%</span>
+      </div>
+    </div>
+
+    <button class="submit-btn" id="addBet">Adicionar Aposta</button>
+  </div>
+
+  <div class="panel">
+    <h2>📋 Histórico de Apostas</h2>
+    <div class="bets-list" id="betsList">
+      <div class="empty">Nenhuma aposta registrada</div>
+    </div>
+    <button class="reset-btn" id="resetAll">🗑️ Limpar todas as apostas</button>
+  </div>
+
+  <div class="panel">
+    <h2>🎯 Desempenho por Mercado</h2>
+    <div class="mercado-stats" id="mercadoStats">
+      <div class="empty">Adicione apostas com mercado para ver estatísticas</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let state = {
+    bancaInicial: 0,
+    qtdUnidades: 100,
+    apostas: [],
+    tipoAtual: 'simples',
+    filtroGrafico: 'all',
+    mostrarTodosTimes: false
+  };
+
+  let chartInstance = null;
+  let selCounter = 0;
+
+  function load() {
+    const saved = localStorage.getItem('gestaoBanca');
+    if (saved) {
+      try { state = { ...state, ...JSON.parse(saved) }; } catch(e) {}
+    }
+    document.getElementById('bancaInicial').value = state.bancaInicial || '';
+    document.getElementById('qtdUnidades').value = state.qtdUnidades || 100;
+    document.getElementById('dataAposta').value = new Date().toISOString().split('T')[0];
+    document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+    const btn = document.querySelector(`.type-btn[data-type="${state.tipoAtual}"]`);
+    if (btn) btn.classList.add('active');
+    applyTypeVisibility();
+    ensureCardCount();
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    const fbtn = document.querySelector(`.filter-btn[data-filter="${state.filtroGrafico}"]`);
+    if (fbtn) fbtn.classList.add('active');
+  }
+
+  function save() {
+    localStorage.setItem('gestaoBanca', JSON.stringify(state));
+  }
+
+  function fmt(n) {
+    return 'R$ ' + (n || 0).toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  }
+
+  function fmtDate(d) {
+    if (!d) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+      const [y,m,dd] = d.split('-');
+      return `${dd}/${m}/${y}`;
+    }
+    const dt = new Date(d);
+    return dt.toLocaleDateString('pt-BR');
+  }
+
+  function calcBanca() {
+    const bancaIni = state.bancaInicial || 0;
+    let lucro = 0, emAberto = 0;
+    state.apostas.forEach(a => {
+      if (a.status === 'ganhou') lucro += a.valor * (a.odd - 1);
+      else if (a.status === 'perdeu') lucro -= a.valor;
+      else if (a.status === 'pendente') emAberto += a.valor;
+    });
+    return { bancaIni, bancaAtual: bancaIni + lucro, lucro, emAberto };
+  }
+
+  function getValorUnidade() {
+    const { bancaAtual } = calcBanca();
+    const qtd = state.qtdUnidades || 100;
+    if (bancaAtual <= 0 || qtd <= 0) return 0;
+    return bancaAtual / qtd;
+  }
+
+  function updateStakePreview() {
+    const { bancaAtual } = calcBanca();
+    const valorUnid = getValorUnidade();
+    const unidades = parseFloat(document.getElementById('unidades').value) || 0;
+    const odd = parseFloat(document.getElementById('odd').value) || 0;
+    const valorAposta = unidades * valorUnid;
+    const retorno = valorAposta * odd;
+    const pctBanca = bancaAtual > 0 ? (valorAposta / bancaAtual * 100) : 0;
+
+    document.getElementById('prevUnidade').textContent = fmt(valorUnid);
+    document.getElementById('prevAposta').textContent = fmt(valorAposta);
+    document.getElementById('prevRetorno').textContent = fmt(retorno);
+    document.getElementById('prevPct').textContent = pctBanca.toFixed(2) + '%';
+    document.getElementById('valor').value = valorAposta.toFixed(2);
+  }
+
+  function updateConfigCards() {
+    const valorUnid = getValorUnidade();
+    const qtd = state.qtdUnidades || 100;
+    const pct = qtd > 0 ? (100 / qtd) : 0;
+    document.getElementById('cfgValorUnidade').textContent = fmt(valorUnid);
+    document.getElementById('cfgApostaNormal').textContent = fmt(valorUnid * 1);
+    document.getElementById('cfgApostaMultipla').textContent = fmt(valorUnid * 2);
+    document.getElementById('pctUnidade').value = pct.toFixed(2) + '% da banca';
+    document.getElementById('sumUnidade').textContent = fmt(valorUnid);
+  }
+
+  function applyTypeVisibility() {
+    const isMultipla = state.tipoAtual === 'multipla';
+    const isDupla = state.tipoAtual === 'dupla';
+    const usesSelections = isMultipla || isDupla;
+
+    document.getElementById('selectionsList').style.display = usesSelections ? 'block' : 'none';
+    document.getElementById('confrontoPrincipal').style.display = usesSelections ? 'none' : 'grid';
+
+    const addBtn = document.getElementById('addSelection');
+    addBtn.style.display = isMultipla ? 'block' : 'none';
+
+    const titleEl = document.getElementById('selectionsTitle');
+    if (isDupla) titleEl.textContent = '🎯 Seleções da Dupla (exatamente 2)';
+    else if (isMultipla) titleEl.textContent = '🎰 Seleções da Múltipla';
+
+    document.querySelectorAll('.selection-card').forEach(card => {
+      if (isDupla) card.classList.add('dupla-mode');
+      else card.classList.remove('dupla-mode');
+    });
+  }
+
+  function ensureCardCount() {
+    const isDupla = state.tipoAtual === 'dupla';
+    const isMultipla = state.tipoAtual === 'multipla';
+    if (!isDupla && !isMultipla) return;
+
+    let cards = document.querySelectorAll('.selection-card');
+    if (isDupla) {
+      while (cards.length > 2) {
+        cards[cards.length - 1].remove();
+        cards = document.querySelectorAll('.selection-card');
+      }
+    }
+    while (cards.length < 2) {
+      addSelectionCard();
+      cards = document.querySelectorAll('.selection-card');
+    }
+    renumberSelections();
+  }
+
+  document.querySelectorAll('.type-btn').forEach(btn => {
+    btn.onclick = () => {
+      if (btn.classList.contains('active')) return;
+      document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.tipoAtual = btn.dataset.type;
+      save();
+
+      document.getElementById('selectionsContainer').innerHTML = '';
+      document.getElementById('odd').value = '';
+      document.getElementById('oddTotalCalc').textContent = '0.00';
+      selCounter = 0;
+
+      applyTypeVisibility();
+      ensureCardCount();
+
+      document.getElementById('unidades').value = state.tipoAtual === 'multipla' ? '2' : '1';
+      updateStakePreview();
+    };
+  });
+
+  function addSelectionCard() {
+    const isDupla = state.tipoAtual === 'dupla';
+    const container = document.getElementById('selectionsContainer');
+    selCounter++;
+    const card = document.createElement('div');
+    card.className = 'selection-card' + (isDupla ? ' dupla-mode' : '');
+    card.dataset.selId = selCounter;
+    card.innerHTML = `
+      <div class="sel-card-header">
+        <span class="sel-num">Seleção</span>
+        <button class="remove-btn" title="Remover seleção">×</button>
+      </div>
+      <div class="sel-teams">
+        <input type="text" placeholder="🏠 Time da Casa" class="sel-casa">
+        <span class="vs-small">×</span>
+        <input type="text" placeholder="✈️ Time Visitante" class="sel-fora">
+      </div>
+      <div class="sel-bottom">
+        <input type="text" placeholder="Seleção (ex: Vitória Casa, Over 2.5)" class="sel-desc">
+        <input type="number" placeholder="Odd" step="0.01" min="1" class="sel-odd">
+      </div>
+    `;
+    card.querySelector('.remove-btn').onclick = () => {
+      if (state.tipoAtual === 'dupla' && document.querySelectorAll('.selection-card').length <= 2) {
+        alert('Uma aposta dupla precisa ter exatamente 2 seleções.');
+        return;
+      }
+      card.remove();
+      renumberSelections();
+      recalcOddMultipla();
+    };
+    card.querySelector('.sel-odd').addEventListener('input', recalcOddMultipla);
+    container.appendChild(card);
+    renumberSelections();
+  }
+
+  function renumberSelections() {
+    document.querySelectorAll('.selection-card').forEach((card, i) => {
+      card.querySelector('.sel-num').textContent = `Seleção ${i + 1}`;
+    });
+  }
+
+  document.getElementById('addSelection').onclick = () => {
+    if (state.tipoAtual === 'dupla') {
+      alert('Para mais de 2 seleções, use a opção Múltipla.');
+      return;
+    }
+    addSelectionCard();
+  };
+
+  function recalcOddMultipla() {
+    const odds = [...document.querySelectorAll('.sel-odd')]
+      .map(i => parseFloat(i.value) || 0)
+      .filter(o => o > 0);
+    let total = 0;
+    if (odds.length > 0) {
+      total = odds.reduce((a,b) => a * b, 1);
+      document.getElementById('odd').value = total.toFixed(2);
+    } else {
+      document.getElementById('odd').value = '';
+    }
+    document.getElementById('oddTotalCalc').textContent = total > 0 ? total.toFixed(2) : '0.00';
+    updateStakePreview();
+  }
+
+  document.getElementById('addBet').onclick = () => {
+    const { bancaAtual } = calcBanca();
+    const valor = parseFloat(document.getElementById('valor').value) || 0;
+    const odd = parseFloat(document.getElementById('odd').value) || 0;
+    const unidades = parseFloat(document.getElementById('unidades').value) || 0;
+    const mercado = document.getElementById('mercado').value;
+    const dataAposta = document.getElementById('dataAposta').value;
+    const valorUnidadeNoMomento = getValorUnidade();
+
+    if (valor <= 0) { alert('Informe as unidades ou o valor apostado'); return; }
+    if (odd < 1) { alert('Informe uma odd válida (≥ 1)'); return; }
+    if (!dataAposta) { alert('Informe a data da aposta'); return; }
+
+    let selecoes = [];
+    let timeCasa = '', timeVisitante = '';
+
+    if (state.tipoAtual === 'multipla' || state.tipoAtual === 'dupla') {
+      document.querySelectorAll('.selection-card').forEach(card => {
+        const casa = card.querySelector('.sel-casa').value.trim();
+        const fora = card.querySelector('.sel-fora').value.trim();
+        const d = card.querySelector('.sel-desc').value.trim();
+        const o = parseFloat(card.querySelector('.sel-odd').value) || 0;
+        if (casa || fora || d || o) {
+          selecoes.push({ timeCasa: casa, timeVisitante: fora, desc: d, odd: o });
+        }
+      });
+      if (selecoes.length < 2) { alert('Precisa de pelo menos 2 seleções'); return; }
+      if (state.tipoAtual === 'dupla' && selecoes.length !== 2) {
+        alert('Uma aposta dupla precisa ter exatamente 2 seleções');
+        return;
+      }
+      const semOdd = selecoes.some(s => s.odd < 1);
+      if (semOdd) { alert('Todas as seleções precisam de odd válida'); return; }
+    } else {
+      timeCasa = document.getElementById('timeCasa').value.trim();
+      timeVisitante = document.getElementById('timeVisitante').value.trim();
+      if (!timeCasa && !timeVisitante) { alert('Informe ao menos um time do confronto'); return; }
+    }
+
+    if (valor > bancaAtual) {
+      if (!confirm(`⚠️ O valor apostado (${fmt(valor)}) é maior que a banca atual (${fmt(bancaAtual)}). Continuar?`)) return;
+    }
+
+    const aposta = {
+      id: Date.now(),
+      tipo: state.tipoAtual,
+      valor, odd, unidades, mercado,
+      timeCasa, timeVisitante, selecoes,
+      valorUnidade: valorUnidadeNoMomento,
+      status: 'pendente',
+      dataAposta,
+      criadaEm: new Date().toISOString()
+    };
+
+    state.apostas.unshift(aposta);
+    save();
+    render();
+
+    document.getElementById('odd').value = '';
+    document.getElementById('mercado').value = '';
+    document.getElementById('timeCasa').value = '';
+    document.getElementById('timeVisitante').value = '';
+    document.getElementById('unidades').value = state.tipoAtual === 'multipla' ? '2' : '1';
+    document.getElementById('selectionsContainer').innerHTML = '';
+    document.getElementById('oddTotalCalc').textContent = '0.00';
+    selCounter = 0;
+    if (state.tipoAtual === 'multipla' || state.tipoAtual === 'dupla') {
+      addSelectionCard();
+      addSelectionCard();
+    }
+    updateStakePreview();
+  };
+
+  function setStatus(id, status) {
+    const ap = state.apostas.find(a => a.id === id);
+    if (ap) { ap.status = status; save(); render(); updateStakePreview(); updateConfigCards(); }
+  }
+
+  function removeBet(id) {
+    if (!confirm('Remover esta aposta?')) return;
+    state.apostas = state.apostas.filter(a => a.id !== id);
+    save(); render(); updateStakePreview(); updateConfigCards();
+  }
+
+  function updateChart() {
+    const { bancaIni } = calcBanca();
+    const filtro = state.filtroGrafico;
+
+    let apostas = [...state.apostas].sort((a,b) => {
+      const da = a.dataAposta || '';
+      const db = b.dataAposta || '';
+      return da.localeCompare(db);
+    });
+
+    if (filtro !== 'all') {
+      const dias = parseInt(filtro);
+      const limite = new Date();
+      limite.setDate(limite.getDate() - dias);
+      apostas = apostas.filter(a => new Date(a.dataAposta || a.criadaEm) >= limite);
+    }
+
+    const resolvidas = apostas.filter(a => a.status !== 'pendente');
+
+    const labels = ['Início'];
+    const bancaData = [bancaIni];
+    const roiData = [0];
+    let bancaAcum = bancaIni;
+    resolvidas.forEach(a => {
+      if (a.status === 'ganhou') bancaAcum += a.valor * (a.odd - 1);
+      else if (a.status === 'perdeu') bancaAcum -= a.valor;
+      labels.push(fmtDate(a.dataAposta));
+      bancaData.push(bancaAcum);
+      roiData.push(bancaIni > 0 ? ((bancaAcum - bancaIni) / bancaIni * 100) : 0);
+    });
+
+    const ctx = document.getElementById('chartBanca').getContext('2d');
+    if (chartInstance) chartInstance.destroy();
+
+    chartInstance = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Banca (R$)', data: bancaData,
+            borderColor: '#22c55e', backgroundColor: 'rgba(34, 197, 94, 0.1)',
+            fill: true, tension: 0.3, pointRadius: 4,
+            pointBackgroundColor: '#22c55e', yAxisID: 'y'
+          },
+          {
+            label: 'ROI (%)', data: roiData,
+            borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.05)',
+            fill: false, tension: 0.3, pointRadius: 3,
+            pointBackgroundColor: '#3b82f6', borderDash: [5,5], yAxisID: 'y1'
+          }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#1e293b', borderColor: '#334155', borderWidth: 1,
+            titleColor: '#e2e8f0', bodyColor: '#cbd5e1',
+            callbacks: {
+              label: (ctx) => {
+                if (ctx.datasetIndex === 0) return 'Banca: ' + fmt(ctx.parsed.y);
+                return 'ROI: ' + ctx.parsed.y.toFixed(2) + '%';
+              }
+            }
+          }
+        },
+        scales: {
+          x: { grid: { color: 'rgba(71, 85, 105, 0.3)' }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+          y: {
+            position: 'left', grid: { color: 'rgba(71, 85, 105, 0.3)' },
+            ticks: { color: '#22c55e', font: { size: 10 }, callback: (v) => 'R$ ' + v.toLocaleString('pt-BR') }
+          },
+          y1: {
+            position: 'right', grid: { drawOnChartArea: false },
+            ticks: { color: '#3b82f6', font: { size: 10 }, callback: (v) => v.toFixed(0) + '%' }
+          }
+        }
+      }
+    });
+  }
+
+  function updateMercadoStats() {
+    const stats = {};
+    state.apostas.forEach(a => {
+      const m = a.mercado || 'Sem mercado';
+      if (!stats[m]) stats[m] = { total: 0, ganhou: 0, perdeu: 0, lucro: 0, pendente: 0 };
+      stats[m].total++;
+      if (a.status === 'ganhou') { stats[m].ganhou++; stats[m].lucro += a.valor * (a.odd - 1); }
+      else if (a.status === 'perdeu') { stats[m].perdeu++; stats[m].lucro -= a.valor; }
+      else stats[m].pendente++;
+    });
+
+    const el = document.getElementById('mercadoStats');
+    const entries = Object.entries(stats);
+    if (entries.length === 0) {
+      el.innerHTML = '<div class="empty">Adicione apostas com mercado para ver estatísticas</div>';
+      return;
+    }
+    el.innerHTML = entries.map(([m, s]) => {
+      const cor = s.lucro >= 0 ? '#22c55e' : '#ef4444';
+      return `
+        <div class="mstat">
+          <div class="mname">🎯 ${m}</div>
+          <div class="mval" style="color:${cor};">${s.lucro >= 0 ? '+' : ''}${fmt(s.lucro)}</div>
+          <div style="color:#94a3b8;font-size:0.7rem;margin-top:4px;">
+            ${s.ganhou}✅ · ${s.perdeu}❌ · ${s.pendente}⏳ (total: ${s.total})
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function calcTeamStats() {
+    const stats = {};
+    function ensure(name) {
+      if (!stats[name]) stats[name] = { valorResolvido: 0, lucro: 0, ganhou: 0, perdeu: 0, pendente: 0, apostas: 0 };
+    }
+
+    state.apostas.forEach(a => {
+      const timesSet = new Set();
+      if ((a.tipo === 'multipla' || a.tipo === 'dupla') && a.selecoes && a.selecoes.length > 0) {
+        a.selecoes.forEach(s => {
+          if (s.timeCasa) timesSet.add(s.timeCasa);
+          if (s.timeVisitante) timesSet.add(s.timeVisitante);
+        });
+      } else {
+        if (a.timeCasa) timesSet.add(a.timeCasa);
+        if (a.timeVisitante) timesSet.add(a.timeVisitante);
+      }
+
+      timesSet.forEach(t => {
+        ensure(t);
+        const s = stats[t];
+        s.apostas++;
+        if (a.status === 'ganhou') { s.ganhou++; s.lucro += a.valor * (a.odd - 1); s.valorResolvido += a.valor; }
+        else if (a.status === 'perdeu') { s.perdeu++; s.lucro -= a.valor; s.valorResolvido += a.valor; }
+        else s.pendente++;
+      });
+    });
+
+    const result = Object.entries(stats).map(([name, s]) => {
+      const roi = s.valorResolvido > 0 ? (s.lucro / s.valorResolvido * 100) : 0;
+      return { name, ...s, roi };
+    });
+
+    const resolvidos = result.filter(t => t.valorResolvido > 0);
+    resolvidos.sort((a,b) => b.roi - a.roi);
+    return resolvidos;
+  }
+
+  function updateTeamRanking() {
+    const teams = calcTeamStats();
+    const bestEl = document.getElementById('bestTeams');
+    const worstEl = document.getElementById('worstTeams');
+    const allEl = document.getElementById('allTeamsList');
+
+    if (teams.length === 0) {
+      bestEl.innerHTML = '<div class="empty" style="padding:20px;">Sem dados</div>';
+      worstEl.innerHTML = '<div class="empty" style="padding:20px;">Sem dados</div>';
+      allEl.innerHTML = '';
+      return;
+    }
+
+    const best = teams.slice(0, 5);
+    const worst = [...teams].reverse().slice(0, 5).filter(t => !best.some(b => b.name === t.name));
+
+    function renderRow(t, idx) {
+      const roiColor = t.roi >= 0 ? '#22c55e' : '#ef4444';
+      const safeName = (t.name || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return `
+        <div class="team-row">
+          <span class="pos">${idx+1}</span>
+          <span class="tname" title="${safeName}">${safeName}</span>
+          <span class="troi" style="color:${roiColor};">${t.roi >= 0 ? '+' : ''}${t.roi.toFixed(1)}%</span>
+          <span class="tstats">${t.ganhou}✅ ${t.perdeu}❌</span>
+        </div>
+      `;
+    }
+
+    bestEl.innerHTML = best.map((t,i) => renderRow(t, i)).join('');
+    worstEl.innerHTML = worst.length > 0
+      ? worst.map((t,i) => renderRow(t, i)).join('')
+      : '<div class="empty" style="padding:20px;font-size:0.75rem;">Só há times positivos 🎉</div>';
+    allEl.innerHTML = teams.map((t,i) => renderRow(t, i)).join('');
+  }
+
+  document.getElementById('toggleAllTeams').onclick = () => {
+    state.mostrarTodosTimes = !state.mostrarTodosTimes;
+    save();
+    const el = document.getElementById('allTeamsList');
+    const btn = document.getElementById('toggleAllTeams');
+    if (state.mostrarTodosTimes) {
+      el.style.display = 'block';
+      btn.textContent = '← Ocultar lista completa';
+    } else {
+      el.style.display = 'none';
+      btn.textContent = 'Ver todos os times →';
+    }
+  };
+
+  function render() {
+    const { bancaIni, bancaAtual, lucro, emAberto } = calcBanca();
+    const roi = bancaIni > 0 ? (lucro / bancaIni * 100) : 0;
+
+    document.getElementById('sumInicial').textContent = fmt(bancaIni);
+    const elAtual = document.getElementById('sumAtual');
+    elAtual.textContent = fmt(bancaAtual);
+    elAtual.className = 'value ' + (bancaAtual >= bancaIni ? 'green' : 'red');
+
+    const elLucro = document.getElementById('sumLucro');
+    elLucro.textContent = (lucro >= 0 ? '+' : '') + fmt(lucro);
+    elLucro.className = 'value ' + (lucro >= 0 ? 'green' : 'red');
+
+    document.getElementById('sumAberto').textContent = fmt(emAberto);
+    document.getElementById('sumRoi').textContent = roi.toFixed(1) + '%';
+    document.getElementById('sumRoi').className = 'value ' + (roi >= 0 ? 'green' : 'red');
+
+    const list = document.getElementById('betsList');
+    if (state.apostas.length === 0) {
+      list.innerHTML = '<div class="empty">Nenhuma aposta registrada</div>';
+    } else {
+      const ordenadas = [...state.apostas].sort((a,b) => {
+        const da = a.dataAposta || '';
+        const db = b.dataAposta || '';
+        if (da !== db) return db.localeCompare(da);
+        return b.id - a.id;
+      });
+
+      list.innerHTML = ordenadas.map(a => {
+        const tipoLabel = { simples: 'Simples', dupla: 'Dupla', multipla: 'Múltipla' }[a.tipo];
+        const retorno = a.valor * a.odd;
+
+        let statusClass = '', statusBadge = '';
+        if (a.status === 'ganhou') { statusClass = 'won'; statusBadge = '✅ Ganhou'; }
+        else if (a.status === 'perdeu') { statusClass = 'lost'; statusBadge = '❌ Perdeu'; }
+        else { statusClass = 'pending'; statusBadge = '⏳ Pendente'; }
+
+        let confrontoHtml = '';
+        if (a.tipo === 'simples' && (a.timeCasa || a.timeVisitante)) {
+          confrontoHtml = `<div class="bet-confronto">${a.timeCasa || '?'}<span class="x">×</span>${a.timeVisitante || '?'}</div>`;
+        }
+
+        let selecoesHtml = '';
+        if ((a.tipo === 'multipla' || a.tipo === 'dupla') && a.selecoes && a.selecoes.length > 0) {
+          selecoesHtml = '<div class="bet-selections">' + a.selecoes.map((s, i) => {
+            const casa = s.timeCasa || '';
+            const fora = s.timeVisitante || '';
+            const times = (casa || fora) ? `<span class="sel-teams-txt">${casa || '?'} × ${fora || '?'}</span>` : '';
+            const desc = s.desc ? ` <span style="color:#94a3b8;">(${s.desc})</span>` : '';
+            const odd = s.odd ? `<span class="sel-odd-txt">@${s.odd.toFixed(2)}</span>` : '';
+            return `<div class="bet-sel-item"><span>${i+1}. ${times}${desc}</span>${odd}</div>`;
+          }).join('') + '</div>';
+        }
+
+        const unidadesTag = a.unidades ? `<span class="units-tag">${a.unidades}u</span>` : '';
+        const mercadoTag = a.mercado ? `<span class="badge mercado">${a.mercado}</span>` : '';
+
+        return `
+          <div class="bet-item ${statusClass}">
+            <div class="bet-info">
+              <div class="bet-title">
+                <span class="badge ${a.tipo}">${tipoLabel}</span>
+                ${mercadoTag}
+                ${unidadesTag}
+              </div>
+              ${confrontoHtml}
+              ${selecoesHtml}
+              <div class="bet-amounts">
+                <span>📅 <strong>${fmtDate(a.dataAposta)}</strong></span>
+                <span>💵 Apostado: <strong>${fmt(a.valor)}</strong></span>
+                <span>📊 Odd: <strong>${a.odd.toFixed(2)}</strong></span>
+                <span>🎯 Retorno: <strong>${fmt(retorno)}</strong></span>
+              </div>
+              <div class="bet-details" style="margin-top:4px;">Status: ${statusBadge}</div>
+            </div>
+            <div class="bet-actions">
+              ${a.status !== 'ganhou' ? `<button class="action-btn btn-win" onclick="setStatus(${a.id},'ganhou')">Ganhou</button>` : ''}
+              ${a.status !== 'perdeu' ? `<button class="action-btn btn-lose" onclick="setStatus(${a.id},'perdeu')">Perdeu</button>` : ''}
+              ${a.status !== 'pendente' ? `<button class="action-btn btn-pending" onclick="setStatus(${a.id},'pendente')">Pendente</button>` : ''}
+              <button class="action-btn btn-del" onclick="removeBet(${a.id})">Excluir</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    updateChart();
+    updateMercadoStats();
+    updateTeamRanking();
+
+    if (state.mostrarTodosTimes) {
+      document.getElementById('allTeamsList').style.display = 'block';
+      document.getElementById('toggleAllTeams').textContent = '← Ocultar lista completa';
+    }
+  }
+
+  document.getElementById('bancaInicial').addEventListener('input', (e) => {
+    state.bancaInicial = parseFloat(e.target.value) || 0;
+    save(); render(); updateStakePreview(); updateConfigCards();
+  });
+
+  document.getElementById('qtdUnidades').addEventListener('input', (e) => {
+    state.qtdUnidades = parseFloat(e.target.value) || 100;
+    save(); render(); updateStakePreview(); updateConfigCards();
+  });
+
+  document.getElementById('unidades').addEventListener('input', updateStakePreview);
+  document.getElementById('odd').addEventListener('input', updateStakePreview);
+
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.filtroGrafico = btn.dataset.filter;
+      save();
+      updateChart();
+    };
+  });
+
+  document.getElementById('resetAll').onclick = () => {
+    if (!confirm('Tem certeza que deseja apagar TODAS as apostas? A banca inicial será mantida.')) return;
+    state.apostas = [];
+    save(); render(); updateStakePreview(); updateConfigCards();
+  };
+
+  window.setStatus = setStatus;
+  window.removeBet = removeBet;
+
+  load();
+  render();
+  updateStakePreview();
+  updateConfigCards();
+</script>
+</body>
+</html>
